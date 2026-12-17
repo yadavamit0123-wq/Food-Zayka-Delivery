@@ -11,6 +11,7 @@ import 'package:stackfood_multivendor_driver/common/widgets/custom_snackbar_widg
 import 'package:stackfood_multivendor_driver/feature/auth/controllers/auth_controller.dart';
 import 'package:stackfood_multivendor_driver/feature/order/controllers/order_controller.dart';
 import 'package:stackfood_multivendor_driver/feature/profile/controllers/profile_controller.dart';
+import 'package:stackfood_multivendor_driver/feature/profile/widgets/location_disclosure_dialog.dart';
 import 'package:stackfood_multivendor_driver/feature/profile/widgets/permission_dialog_widget.dart';
 import 'package:stackfood_multivendor_driver/feature/profile/widgets/profile_button_widget.dart';
 import 'package:stackfood_multivendor_driver/feature/profile/widgets/profile_card_widget.dart';
@@ -395,8 +396,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _checkPermission(Function callback) async {
-    LocationPermission permission = await Geolocator.requestPermission();
-    permission = await Geolocator.checkPermission();
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      final LocationPermission? requested = await LocationDisclosureDialog.showAndRequest();
+      if (requested == null) {
+        return;
+      }
+      permission = requested;
+    }
 
     while(Get.isDialogOpen == true) {
       Get.back();
@@ -405,7 +412,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if(permission == LocationPermission.denied/* || (GetPlatform.isIOS ? false : permission == LocationPermission.whileInUse)*/) {
       Get.dialog(PermissionDialogWidget(description: 'you_denied'.tr, onOkPressed: () async {
         Get.back();
-        final perm = await Geolocator.requestPermission();
+        final LocationPermission? perm = await LocationDisclosureDialog.showAndRequest();
+        if (perm == null) {
+          return;
+        }
         if(perm == LocationPermission.deniedForever) await Geolocator.openAppSettings();
         Future.delayed(Duration(seconds: 3), () {
           if(GetPlatform.isAndroid) _checkPermission(callback);
